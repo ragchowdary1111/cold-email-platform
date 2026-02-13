@@ -1,0 +1,58 @@
+# Render deployment configuration
+# Deploy at: https://dashboard.render.com/
+
+databases:
+  - name: cold-email-db
+    plan: free
+    databaseName: cold_email
+    user: cold_email_user
+
+services:
+  # Backend API
+  - type: web
+    name: cold-email-api
+    runtime: python
+    plan: free
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cold-email-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FERNET_KEY
+        value: ZmDfcTF7_60GrrY167zsiPd67pEvs0aGOv2oasOM1Pg=
+      - key: TRACKING_DOMAIN
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: MAILGUN_API_KEY
+        sync: false
+      - key: MAILGUN_DOMAIN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+    healthCheckPath: /health
+
+  # Frontend (Static Site)
+  - type: web
+    name: cold-email-frontend
+    runtime: static
+    plan: free
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://cold-email-api.onrender.com/api/*
+      - type: rewrite
+        source: /t/*
+        destination: https://cold-email-api.onrender.com/t/*
+      - type: rewrite
+        source: /c/*
+        destination: https://cold-email-api.onrender.com/c/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
